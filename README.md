@@ -2,6 +2,8 @@
 
 A simple, free web app to track your monthly salary and expenses in seconds — no login, no signup required.
 
+![Monthly Budget Tracker Preview](screenshots/preview.jpg)
+
 ## Features
 
 - **Quick Income Entry** — Add your monthly salary in one field
