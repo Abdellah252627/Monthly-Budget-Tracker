@@ -30,6 +30,10 @@ export default function Home() {
 
   const [expenseName, setExpenseName] = useState('');
   const [expenseAmount, setExpenseAmount] = useState('');
+  // Controlled display string for salary so the field stays editable mid-type
+  const [salaryInput, setSalaryInput] = useState<string>(
+    () => (salary > 0 ? String(salary) : '')
+  );
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -40,29 +44,72 @@ export default function Home() {
     }).format(amount);
   };
 
-  const handleAddExpense = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!expenseName.trim() || !expenseAmount) return;
-    
-    const amount = parseFloat(expenseAmount);
-    if (isNaN(amount) || amount <= 0) return;
+  /**
+   * Strip any characters that are not Western Arabic digits (0-9) or a
+   * single decimal point. This guards against OS/browser locale settings
+   * that might otherwise inject Arabic-Indic or other numeral systems.
+   */
+  const toWesternNumeric = (raw: string): string => {
+    // Normalise Unicode digit variants to ASCII 0-9
+    const normalised = raw.replace(/[\u0660-\u0669]/g, (c) =>
+      String(c.charCodeAt(0) - 0x0660)
+    ).replace(/[\u06F0-\u06F9]/g, (c) =>
+      String(c.charCodeAt(0) - 0x06F0)
+    ).replace(/[\u0966-\u096F]/g, (c) =>
+      String(c.charCodeAt(0) - 0x0966)
+    );
+    // Keep only digits and at most one decimal point
+    const digitsAndDot = normalised.replace(/[^0-9.]/g, '');
+    const firstDot = digitsAndDot.indexOf('.');
+    if (firstDot === -1) return digitsAndDot;
+    // Remove any extra dots after the first
+    return digitsAndDot.slice(0, firstDot + 1) + digitsAndDot.slice(firstDot + 1).replace(/\./g, '');
+  };
 
-    addExpense(expenseName.trim(), amount);
-    setExpenseName('');
-    setExpenseAmount('');
+  /**
+   * Further restrict to at most 2 decimal places (for amount field).
+   */
+  const toMaxTwoDecimals = (value: string): string => {
+    const dot = value.indexOf('.');
+    if (dot === -1) return value;
+    return value.slice(0, dot + 3); // keep up to 2 chars after the dot
   };
 
   const handleSalaryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    if (val === '') {
+    const cleaned = toWesternNumeric(e.target.value);
+    setSalaryInput(cleaned);
+    if (cleaned === '' || cleaned === '.') {
       setSalary(0);
       return;
     }
-    const num = parseFloat(val);
+    const num = parseFloat(cleaned);
     if (!isNaN(num) && num >= 0) {
       setSalary(num);
     }
   };
+
+  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const cleaned = toMaxTwoDecimals(toWesternNumeric(e.target.value));
+    setExpenseAmount(cleaned);
+  };
+
+  const handleAddExpense = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!expenseName.trim() || !expenseAmount) return;
+    const amount = parseFloat(expenseAmount);
+    if (isNaN(amount) || amount <= 0) return;
+    addExpense(expenseName.trim(), Math.round(amount * 100) / 100);
+    setExpenseName('');
+    setExpenseAmount('');
+  };
+
+  // + button is disabled unless name is non-empty AND amount is a valid positive number
+  const parsedAmount = parseFloat(expenseAmount);
+  const isAddDisabled =
+    !expenseName.trim() ||
+    !expenseAmount ||
+    isNaN(parsedAmount) ||
+    parsedAmount <= 0;
 
   // Determine progress bar color based on raw percentage
   const getProgressColorClass = (percentage: number) => {
@@ -160,13 +207,13 @@ export default function Home() {
                 </div>
                 <Input
                   id="salary"
-                  type="number"
-                  min="0"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
                   placeholder="0.00"
-                  value={salary || ''}
+                  value={salaryInput}
                   onChange={handleSalaryChange}
                   className="pl-9 text-lg h-12"
+                  autoComplete="off"
                   data-testid="input-salary"
                 />
               </div>
@@ -203,13 +250,13 @@ export default function Home() {
                   </div>
                   <Input
                     id="expenseAmount"
-                    type="number"
-                    min="0"
-                    step="0.01"
+                    type="text"
+                    inputMode="decimal"
                     placeholder="0.00"
                     value={expenseAmount}
-                    onChange={(e) => setExpenseAmount(e.target.value)}
+                    onChange={handleAmountChange}
                     className="pl-7"
+                    autoComplete="off"
                     data-testid="input-expense-amount"
                   />
                 </div>
@@ -218,7 +265,7 @@ export default function Home() {
                 type="submit" 
                 size="icon" 
                 className="shrink-0 rounded-full h-10 w-10 shadow-sm"
-                disabled={!expenseName.trim() || !expenseAmount}
+                disabled={isAddDisabled}
                 data-testid="button-add-expense"
               >
                 <PlusCircle className="h-5 w-5" />

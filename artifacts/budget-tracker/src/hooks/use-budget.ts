@@ -7,9 +7,13 @@ export type Expense = {
 };
 
 export function useBudget() {
+  // v2 keys — bumped to clear any stale test data from previous sessions
+  const SALARY_KEY = 'budget-tracker-v2-salary';
+  const EXPENSES_KEY = 'budget-tracker-v2-expenses';
+
   const [salary, setSalary] = useState<number>(() => {
     try {
-      const saved = localStorage.getItem('budget-tracker-salary');
+      const saved = localStorage.getItem(SALARY_KEY);
       if (!saved) return 0;
       const parsed = parseFloat(saved);
       return isFinite(parsed) && parsed >= 0 ? parsed : 0;
@@ -20,18 +24,18 @@ export function useBudget() {
 
   const [expenses, setExpenses] = useState<Expense[]>(() => {
     try {
-      const saved = localStorage.getItem('budget-tracker-expenses');
+      const saved = localStorage.getItem(EXPENSES_KEY);
       if (!saved) return [];
       const parsed = JSON.parse(saved);
       if (!Array.isArray(parsed)) return [];
-      // Validate shape of each expense
       return parsed.filter(
         (e): e is Expense =>
           e &&
           typeof e.id === 'string' &&
           typeof e.name === 'string' &&
           typeof e.amount === 'number' &&
-          isFinite(e.amount)
+          isFinite(e.amount) &&
+          e.amount > 0
       );
     } catch {
       return [];
@@ -39,11 +43,11 @@ export function useBudget() {
   });
 
   useEffect(() => {
-    localStorage.setItem('budget-tracker-salary', salary.toString());
+    localStorage.setItem(SALARY_KEY, salary.toString());
   }, [salary]);
 
   useEffect(() => {
-    localStorage.setItem('budget-tracker-expenses', JSON.stringify(expenses));
+    localStorage.setItem(EXPENSES_KEY, JSON.stringify(expenses));
   }, [expenses]);
 
   const addExpense = (name: string, amount: number) => {
